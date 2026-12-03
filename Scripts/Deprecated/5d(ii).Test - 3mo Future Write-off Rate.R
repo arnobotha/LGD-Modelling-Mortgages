@@ -4,29 +4,15 @@
 # At each reporting date, we note that a spectrum of spell periods exist
 hist(datCredit[Date==as.Date("2016-01-31"),TimeInDefSpell])
 
-# -- Idea 1: Re-use survival quantities from KM-analyses as empirical target
-# Load KM-estimator of survival probability and related quantities
-if (!exists('datSurv')) unpack.ffdf(paste0(genPath,"datSurv_KM_MultiSpell"), tempPath); gc()
-
 # Plot again the hazard and event rates for inspiration
 plot(datSurv[Time<=84, EventRate], type="b", col="red")
 plot(datSurv[Time<=84, Hazard_Actual], type="b", col="blue")
-
-# Merge empirical survival quantities back onto credit dataset
-datCredit <- merge(datCredit, datSurv[,.(TimeInDefSpell=Time, EventRate_emp=EventRate,
-                                         Survival_KM = SurvivalProb_KM, Hazard_KM = Hazard_Actual)],
-                   by="TimeInDefSpell", all.x=T)
-
-
-# -- Idea 2: Calculate a 3-month rolling future write-off probability based on CIFs
-# - Calculate empirical CIF (KM-based)
-datCredit[, CIF_KM := cumsum(EventRate_emp), by=.(DefSpell_Key)]
 
 # Create a lookup on which to develop the idea
 lookup <- subset(datCredit, DefSpell_Key == unique(datCredit[DefSpellResol_Type_Hist=="WOFF", DefSpell_Key])[1],
                  select=c("DefSpell_Key", "Date", "DefSpell_Counter", "WOff_Ind",
                           "Survival_KM", "Survival_adv", "Survival_bas",
-                          "EventRate_emp", "EventRate_adv", "EventRate_bas",
+                          "EventRate_emp_KM", "EventRate_adv", "EventRate_bas",
                           "CIF_adv", "CIF_bas", "CIF_KM"))
 
 sW <- 3 # w-month window over which the write-off rate is calculated
