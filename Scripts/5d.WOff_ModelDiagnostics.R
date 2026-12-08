@@ -331,6 +331,10 @@ table(datCredit$WOff_Ind_12_max) %>% prop.table() * 100
 
 
 
+# --- 11 Obtain resolution prevalence rates per dataset
+table(datCredit_train[TimeInDefSpell==1, DefSpellResol_Type_Hist]) %>% prop.table() * 100
+table(datCredit_valid[TimeInDefSpell==1, DefSpellResol_Type_Hist]) %>% prop.table() * 100
+
 
 # ============ 2. Coefficient of determination (Pseudo R^2-measures) ============
 
@@ -684,6 +688,7 @@ ggsave(g5_ResolRate, file=paste0(genFigPath, "12Month-WriteOff_ResolRate_Reporti
 # -- 1.1 Plotting data
 # - Set plotting data date window
 date_xlim <- c(min(datCredit$Date) %m+% months(6), max(datCredit$Date) %m-% months(12))
+dtFCastStrt <- max(datCredit[Sample=="Train",Date])
 
 # - Aggregate data at resolution date
 datPlot <- datCredit[TimeInDefSpell==DefSpell_Age & DefSpell_Age <= 84,
@@ -719,6 +724,31 @@ vEventRates_MAE <- c(mean(abs(datPlot[Model=="Empirical", WOff_Rate]-datPlot[Mod
                      mean(abs(datPlot[Model=="Empirical", WOff_Rate]-datPlot[Model=="Mult", WOff_Rate]), na.rm=T),
                      mean(abs(datPlot[Model=="Empirical", WOff_Rate]-datPlot[Model=="MultSurvTree", WOff_Rate]), na.rm=T))
 
+# - Estimate MAEs over training window
+vEventRates_MAE_train <- c(mean(abs(datPlot[Model=="Empirical" & Date <= dtFCastStrt, WOff_Rate]-
+                                      datPlot[Model=="Basic_DtH"& Date <= dtFCastStrt, WOff_Rate]), na.rm=T),
+                     mean(abs(datPlot[Model=="Empirical" & Date <= dtFCastStrt, WOff_Rate]-
+                                datPlot[Model=="Advanced_DtH" & Date <= dtFCastStrt, WOff_Rate]), na.rm=T),
+                     mean(abs(datPlot[Model=="Empirical" & Date <= dtFCastStrt, WOff_Rate]-
+                                datPlot[Model=="SurvTree" & Date <= dtFCastStrt, WOff_Rate]), na.rm=T),
+                     mean(abs(datPlot[Model=="Empirical" & Date <= dtFCastStrt, WOff_Rate]-
+                                datPlot[Model=="Mult" & Date <= dtFCastStrt, WOff_Rate]), na.rm=T),
+                     mean(abs(datPlot[Model=="Empirical" & Date <= dtFCastStrt, WOff_Rate]-
+                                datPlot[Model=="MultSurvTree" & Date <= dtFCastStrt, WOff_Rate]), na.rm=T))
+
+# - Estimate MAEs over out-of-time window
+vEventRates_MAE_OOT <- c(mean(abs(datPlot[Model=="Empirical" & Date > dtFCastStrt, WOff_Rate]-
+                                      datPlot[Model=="Basic_DtH"& Date > dtFCastStrt, WOff_Rate]), na.rm=T),
+                           mean(abs(datPlot[Model=="Empirical" & Date > dtFCastStrt, WOff_Rate]-
+                                      datPlot[Model=="Advanced_DtH" & Date > dtFCastStrt, WOff_Rate]), na.rm=T),
+                           mean(abs(datPlot[Model=="Empirical" & Date > dtFCastStrt, WOff_Rate]-
+                                      datPlot[Model=="SurvTree" & Date > dtFCastStrt, WOff_Rate]), na.rm=T),
+                           mean(abs(datPlot[Model=="Empirical" & Date > dtFCastStrt, WOff_Rate]-
+                                      datPlot[Model=="Mult" & Date > dtFCastStrt, WOff_Rate]), na.rm=T),
+                           mean(abs(datPlot[Model=="Empirical" & Date > dtFCastStrt, WOff_Rate]-
+                                      datPlot[Model=="MultSurvTree" & Date > dtFCastStrt, WOff_Rate]), na.rm=T))
+
+
 # - Create and assign labels
 series_labels_mae <- c("B[t]", "C[t]", "D[t]", "E[t]", "F[t]")
 vLabel_MAE <- sapply(seq_along(series_labels_mae), function(i) {
@@ -741,7 +771,6 @@ vLabel <- c("a_Empirical"=bquote(italic(A[t])~": Empirical"), "b_Basic_DtH"=bquo
             "c_Advanced_DtH"=bquote(italic(C[t])~": DtH-Advanced"), "d_SurvTree"=bquote(italic(D[t])~": CI-tree"),
             "e_Mult"=bquote(italic(E[t])~": DtH-Multinomial"), "f_MultSurvTree"=bquote(italic(F[t])~": Multinomial CI-tree"))
 vShape <- c(17, 20, 4, 7, 12, 14)
-date_forecast_start <- max(datCredit[Sample=="Train",Date])
 
 # - Plot
 (g2_ResolRate <- ggplot(data=datPlot, aes(x=Date, y=WOff_Rate)) + theme_minimal() +
@@ -757,7 +786,7 @@ date_forecast_start <- max(datCredit[Sample=="Train",Date])
     geom_text(data=datAnno, aes(x=x, y=y, label=Label), parse=T, family=chosenFont) +
     # Forecasting period
     geom_vline(aes(xintercept=max(datCredit[Sample=="Train",Date])), linetype="dashed", colour="black") +
-    annotate(geom="text", x=date_forecast_start, y=Inf, label="Forecast start", angle=90, vjust=-0.5, hjust=1,
+    annotate(geom="text", x=dtFCastStrt, y=Inf, label="Forecast start", angle=90, vjust=-0.5, hjust=1,
              size=3, alpha=0.5, family=chosenFont) +
     # Facets & scale options
     scale_colour_manual(name="Model", values=vCol, labels=vLabel, guide=guide_legend(nrow=2, byrow=T)) +
